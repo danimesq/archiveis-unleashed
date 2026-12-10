@@ -185,8 +185,10 @@
     const letters = [...item.username].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
     const total = 1n << BigInt(letters.length);
     const pageSize = 5;
-    let page = 0;
+    let cursor = 0n;
+    let nextCursor = 0n;
     let showCopied = false;
+    const history = [];
     const summary = el("summary", "", "Variantes de maiúsculas/minúsculas (" + total.toString() + ")");
     const nav = el("div", "variant-nav");
     const list = el("div", "variant-list");
@@ -207,20 +209,19 @@
     }
 
     function draw() {
-      const variants = [];
-      for (let n = 0n; n < total; n++) {
-        const url = variantAt(n);
-        const copied = Boolean(records[url] && records[url].copiedAt);
-        if (showCopied || !copied) variants.push({ url, copied });
-      }
-      const pages = Math.max(1, Math.ceil(variants.length / pageSize));
-      page = Math.min(page, pages - 1);
       list.replaceChildren();
-      const visible = variants.slice(page * pageSize, (page + 1) * pageSize);
+      const visible = [];
+      let scan = cursor;
+      while (scan < total && visible.length < pageSize) {
+        const url = variantAt(scan++);
+        const copied = Boolean(records[url] && records[url].copiedAt);
+        if (showCopied || !copied) visible.push({ url, copied });
+      }
+      nextCursor = scan;
       for (const variant of visible) {
         const row = el("div", "variant-entry");
         const url = el("div", "variant-url", variant.url);
-        const copy = el("button", "", variant.copied ? "Copiada" : "📋 Copiar");
+        const copy = el("button", "", variant.copied ? "Já copiada" : "📋 Copiar");
         copy.type = "button";
         copy.disabled = variant.copied;
         copy.addEventListener("click", async () => {
@@ -228,7 +229,7 @@
             await navigator.clipboard.writeText(variant.url);
             records[variant.url] = { copiedAt: Date.now() };
             saveRecords();
-            statusEl.textContent = "Variante copiada. Ela foi movida para a lista de já copiadas.";
+            statusEl.textContent = "Variante copiada. Ela foi ocultada da lista principal.";
             draw();
           } catch {
             statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
@@ -237,15 +238,31 @@
         row.append(url, copy);
         list.append(row);
       }
-      label.textContent = (page + 1) + " / " + pages + " páginas · " + variants.length + " visíveis";
-      prev.disabled = page === 0;
-      next.disabled = page >= pages - 1;
-      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + (Number(total) - variants.length) + ")";
+      const copiedCount = Object.keys(records).filter(url => url.startsWith(item.url.split("/").slice(0, 3).join("/") + "/") && records[url] && records[url].copiedAt).length;
+      label.textContent = visible.length + " itens · " + (showCopied ? "incluindo copiadas" : "copiadas ocultas");
+      prev.disabled = history.length === 0;
+      next.disabled = nextCursor >= total;
+      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + copiedCount + ")";
+      if (!visible.length) list.append(el("p", "empty", showCopied ? "Nenhuma variante nesta página." : "Todas as variantes restantes já foram copiadas."));
     }
 
-    prev.addEventListener("click", () => { if (page > 0) { page--; draw(); } });
-    next.addEventListener("click", () => { page++; draw(); });
-    toggleCopied.addEventListener("click", () => { showCopied = !showCopied; page = 0; draw(); });
+    prev.addEventListener("click", () => {
+      if (!history.length) return;
+      cursor = history.pop();
+      draw();
+    });
+    next.addEventListener("click", () => {
+      if (nextCursor >= total) return;
+      history.push(cursor);
+      cursor = nextCursor;
+      draw();
+    });
+    toggleCopied.addEventListener("click", () => {
+      showCopied = !showCopied;
+      cursor = 0n;
+      history.length = 0;
+      draw();
+    });
     nav.append(prev, label, next, toggleCopied);
     details.append(summary, nav, list);
     details.addEventListener("toggle", () => { if (details.open && !details.dataset.ready) { details.dataset.ready = "1"; draw(); } });
