@@ -55,8 +55,13 @@ Exemplo:
 
 O cooldown é uma conveniência local, não um controle de acesso. Limpar os dados do navegador, usar outro perfil/dispositivo ou alterar o relógio do sistema pode alterar o comportamento.
 
-O app não consulta nem submete URLs ao Archive.today e não gera combinações de variantes para contornar limites do serviço. A única chamada de rede do app é o carregamento do arquivo público `targets.json`; URLs e timestamps de uso permanecem no armazenamento local.
+O app não consulta nem submete URLs ao Archive.today. Cada página possui uma visualização local e somente leitura das variantes de capitalização do username. A lista é paginada em blocos de até 100 combinações e não realiza requisições externas.
 
 ## Desenvolvimento
 
 Edite `targets.json` para adicionar plataformas, users e páginas suportados. O parser atual aceita X, Instagram e GitHub.
+
+
+## Variantes de capitalização
+
+Cada página possui uma seção expansível com as combinações de maiúsculas e minúsculas do username presente na URL. Por exemplo, `plastoise` gera 256 combinações. A lista é paginada em blocos de até 100 itens para evitar renderizações gigantes. O visualizador é local e somente leitura: não consulta, submete nem copia automaticamente variantes para o Archive.today.
