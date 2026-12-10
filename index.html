@@ -42,6 +42,9 @@
     .variants > summary { cursor: pointer; color: #b9c9e8; font-size: .88rem; }
     .variant-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 5px 12px; max-height: 280px; overflow: auto; padding: 9px 4px; }
     .variant-url { font: .78rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; color: #c7d2e5; }
+    .variant-entry { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 7px; border-radius: 8px; background: #1d2430; }
+    .variant-entry .variant-url { flex: 1; min-width: 0; }
+    .variant-entry button { flex-shrink: 0; padding: 5px 8px; font-size: .78rem; }
     .variant-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
     .variant-nav button { padding: 5px 9px; font-size: .8rem; }
     .danger { background: transparent; border-color: #704c55; color: #ffb8c2; }
@@ -181,38 +184,69 @@
   function renderVariants(item, details) {
     const letters = [...item.username].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
     const total = 1n << BigInt(letters.length);
-    const pageSize = 100n;
-    let page = 0n;
+    const pageSize = 5;
+    let page = 0;
+    let showCopied = false;
     const summary = el("summary", "", "Variantes de maiúsculas/minúsculas (" + total.toString() + ")");
     const nav = el("div", "variant-nav");
     const list = el("div", "variant-list");
     const prev = el("button", "", "← Anterior");
     const next = el("button", "", "Próximas →");
+    const toggleCopied = el("button", "", "Mostrar já copiadas");
     const label = el("span", "meta");
-    prev.type = next.type = "button";
-    function draw() {
-      list.replaceChildren();
-      const start = page * pageSize;
-      const end = start + pageSize < total ? start + pageSize : total;
-      for (let n = start; n < end; n++) {
-        const chars = [...item.username];
-        letters.forEach((position, bit) => {
-          chars[position] = ((n >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
-        });
-        const username = chars.join("");
-        const urlParts = item.url.split("/");
-        urlParts[3] = username;
-        const url = urlParts.join("/");
-        list.append(el("div", "variant-url", url));
-      }
-      const pages = (total + pageSize - 1n) / pageSize;
-      label.textContent = (page + 1n) + " / " + pages + " páginas";
-      prev.disabled = page === 0n;
-      next.disabled = end >= total;
+    prev.type = next.type = toggleCopied.type = "button";
+
+    function variantAt(index) {
+      const chars = [...item.username];
+      letters.forEach((position, bit) => {
+        chars[position] = ((index >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
+      });
+      const urlParts = item.url.split("/");
+      urlParts[3] = chars.join("");
+      return urlParts.join("/");
     }
-    prev.addEventListener("click", () => { if (page > 0n) { page--; draw(); } });
-    next.addEventListener("click", () => { if ((page + 1n) * pageSize < total) { page++; draw(); } });
-    nav.append(prev, label, next);
+
+    function draw() {
+      const variants = [];
+      for (let n = 0n; n < total; n++) {
+        const url = variantAt(n);
+        const copied = Boolean(records[url] && records[url].copiedAt);
+        if (showCopied || !copied) variants.push({ url, copied });
+      }
+      const pages = Math.max(1, Math.ceil(variants.length / pageSize));
+      page = Math.min(page, pages - 1);
+      list.replaceChildren();
+      const visible = variants.slice(page * pageSize, (page + 1) * pageSize);
+      for (const variant of visible) {
+        const row = el("div", "variant-entry");
+        const url = el("div", "variant-url", variant.url);
+        const copy = el("button", "", variant.copied ? "Copiada" : "📋 Copiar");
+        copy.type = "button";
+        copy.disabled = variant.copied;
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(variant.url);
+            records[variant.url] = { copiedAt: Date.now() };
+            saveRecords();
+            statusEl.textContent = "Variante copiada. Ela foi movida para a lista de já copiadas.";
+            draw();
+          } catch {
+            statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
+          }
+        });
+        row.append(url, copy);
+        list.append(row);
+      }
+      label.textContent = (page + 1) + " / " + pages + " páginas · " + variants.length + " visíveis";
+      prev.disabled = page === 0;
+      next.disabled = page >= pages - 1;
+      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + (Number(total) - variants.length) + ")";
+    }
+
+    prev.addEventListener("click", () => { if (page > 0) { page--; draw(); } });
+    next.addEventListener("click", () => { page++; draw(); });
+    toggleCopied.addEventListener("click", () => { showCopied = !showCopied; page = 0; draw(); });
+    nav.append(prev, label, next, toggleCopied);
     details.append(summary, nav, list);
     details.addEventListener("toggle", () => { if (details.open && !details.dataset.ready) { details.dataset.ready = "1"; draw(); } });
   }
