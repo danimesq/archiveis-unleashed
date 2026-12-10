@@ -200,7 +200,9 @@
           chars[position] = ((n >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
         });
         const username = chars.join("");
-        const url = item.url.replace(/^(https?:\\/\\/[^/]+\\/)[^/]+/, "$1" + username);
+        const urlParts = item.url.split("/");
+        urlParts[3] = username;
+        const url = urlParts.join("/");
         list.append(el("div", "variant-url", url));
       }
       const pages = (total + pageSize - 1n) / pageSize;
