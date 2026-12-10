@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Archive Queue</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #111318; color: #f1f3f8; }
+    main { width: min(760px, 100% - 32px); margin: 48px auto; }
+    h1 { margin-bottom: 4px; letter-spacing: -.04em; }
+    .sub, .hint, .meta { color: #a5adbd; }
+    .panel { padding: 20px; border: 1px solid #303643; border-radius: 16px; background: #191d25; margin: 22px 0; }
+    form { display: flex; gap: 10px; }
+    input { min-width: 0; flex: 1; padding: 13px 14px; border: 1px solid #414958; border-radius: 10px; color: inherit; background: #101319; font: inherit; }
+    button { border: 1px solid #596579; border-radius: 10px; padding: 10px 14px; color: #fff; background: #303b50; font: inherit; cursor: pointer; }
+    button:hover { background: #40516d; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #9abaff; outline-offset: 2px; }
+    .item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid #303643; }
+    .item:last-child { border-bottom: 0; }
+    .url { min-width: 0; overflow-wrap: anywhere; }
+    .meta { font-size: .86rem; }
+    .empty { color: #8992a2; padding: 10px 0; }
+    .danger { background: transparent; border-color: #704c55; color: #ffb8c2; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 560px) { form, .item { align-items: stretch; flex-direction: column; } button { width: 100%; } .item .actions { display: grid; grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>📚 Archive Queue</h1>
+  <p class="sub">Uma fila local para organizar URLs de perfis e repositórios.</p>
+
+  <section class="panel" aria-labelledby="add-title">
+    <h2 id="add-title">Adicionar URL</h2>
+    <form id="add-form">
+      <input id="url-input" type="url" placeholder="https://x.com/PLAsTOiSE" autocomplete="url" required>
+      <button type="submit">Adicionar</button>
+    </form>
+    <p class="hint">Aceita X, Instagram e GitHub. URLs equivalentes são agrupadas para evitar duplicatas locais.</p>
+    <p id="status" class="meta" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="queue-title">
+    <h2 id="queue-title">📋 Disponíveis <span id="queue-count" class="meta"></span></h2>
+    <div id="queue-list"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="cooldown-title">
+    <h2 id="cooldown-title">🔒 Em cooldown <span id="locked-count" class="meta"></span></h2>
+    <div id="locked-list"></div>
+  </section>
+
+  <p class="hint">Os registros ficam somente neste navegador, em localStorage. O prazo de 30 dias começa depois que a cópia é concluída. O armazenamento local pode ser apagado pelo navegador e não é um mecanismo de controle remoto.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "archive-queue-v1";
+  const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+  const ALLOWED_HOSTS = new Set(["x.com", "twitter.com", "instagram.com", "github.com"]);
+
+  const form = document.querySelector("#add-form");
+  const input = document.querySelector("#url-input");
+  const status = document.querySelector("#status");
+  const queueList = document.querySelector("#queue-list");
+  const lockedList = document.querySelector("#locked-list");
+
+  function loadState() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  let records = loadState();
+
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  // Canonicalize only the account/repository identity, not deeper GitHub paths.
+  function canonicalize(raw) {
+    let url;
+    try {
+      url = new URL(raw.trim());
+    } catch {
+      throw new Error("Digite uma URL válida, incluindo https://.");
+    }
+
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      throw new Error("Use uma URL HTTP ou HTTPS.");
+    }
+
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (!ALLOWED_HOSTS.has(host)) {
+      throw new Error("Domínio não suportado. Use X, Instagram ou GitHub.");
+    }
+
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (!segments.length) {
+      throw new Error("A URL precisa apontar para um perfil ou repositório.");
+    }
+
+    // X and Instagram profile handles are case-insensitive.
+    // GitHub owner/repository names are normalized; deeper paths retain case.
+    if (host === "x.com" || host === "twitter.com" || host === "instagram.com") {
+      if (segments.length !== 1) throw new Error("Informe somente a URL do perfil.");
+      segments[0] = segments[0].toLowerCase();
+    } else {
+      segments[0] = segments[0].toLowerCase();
+      if (segments.length >= 2) segments[1] = segments[1].toLowerCase();
+    }
+
+    const canonicalHost = host === "twitter.com" ? "x.com" : host;
+    return "https://" + canonicalHost + "/" + segments.map(encodeURIComponent).join("/");
+  }
+
+  function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function remainingTime(ms) {
+    const days = Math.floor(ms / 86400000);
+    const hours = Math.floor((ms % 86400000) / 3600000);
+    return days > 0 ? days + "d " + hours + "h restantes" : Math.ceil(ms / 3600000) + "h restantes";
+  }
+
+  async function copyRecord(key) {
+    const record = records[key];
+    if (!record) return;
+
+    try {
+      await navigator.clipboard.writeText(record.url);
+      // Start the cooldown only after the clipboard operation succeeds.
+      record.copiedAt = Date.now();
+      persist();
+      status.textContent = "URL copiada. Cooldown de 30 dias iniciado.";
+      render();
+    } catch {
+      status.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
+    }
+  }
+
+  function removeRecord(key) {
+    if (!window.confirm("Remover esta URL e seu histórico local?")) return;
+    delete records[key];
+    persist();
+    render();
+  }
+
+  function renderGroup(container, entries, locked) {
+    container.replaceChildren();
+
+    if (!entries.length) {
+      container.append(makeElement("p", "empty", locked ? "Nenhuma URL em cooldown." : "Sua fila está vazia."));
+      return;
+    }
+
+    for (const [key, record, remaining] of entries) {
+      const row = makeElement("div", "item");
+      const info = makeElement("div", "url");
+      info.append(makeElement("div", "", record.url));
+      info.append(makeElement("div", "meta", locked ? remainingTime(remaining) : "Pronta para copiar"));
+
+      const actions = makeElement("div", "actions");
+      if (!locked) {
+        const copy = makeElement("button", "", "📋 Copiar");
+        copy.type = "button";
+        copy.addEventListener("click", () => copyRecord(key));
+        actions.append(copy);
+      }
+      const remove = makeElement("button", "danger", "Remover");
+      remove.type = "button";
+      remove.addEventListener("click", () => removeRecord(key));
+      actions.append(remove);
+
+      row.append(info, actions);
+      container.append(row);
+    }
+  }
+
+  function render() {
+    const now = Date.now();
+    const available = [];
+    const locked = [];
+
+    for (const [key, record] of Object.entries(records)) {
+      const copiedAt = Number(record.copiedAt) || 0;
+      const remaining = copiedAt ? COOLDOWN_MS - (now - copiedAt) : 0;
+      if (remaining > 0) locked.push([key, record, remaining]);
+      else available.push([key, record, 0]);
+    }
+
+    available.sort((a, b) => a[1].url.localeCompare(b[1].url));
+    locked.sort((a, b) => a[2] - b[2]);
+
+    document.querySelector("#queue-count").textContent = "(" + available.length + ")";
+    document.querySelector("#locked-count").textContent = "(" + locked.length + ")";
+    renderGroup(queueList, available, false);
+    renderGroup(lockedList, locked, true);
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    status.textContent = "";
+
+    try {
+      const url = canonicalize(input.value);
+      if (records[url]) {
+        status.textContent = "Essa URL já está registrada na fila ou no cooldown.";
+        return;
+      }
+      records[url] = { url, copiedAt: null };
+      persist();
+      input.value = "";
+      status.textContent = "URL adicionada à fila.";
+      render();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
