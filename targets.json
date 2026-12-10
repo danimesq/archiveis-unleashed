@@ -1,0 +1,50 @@
+{
+  "platforms": [
+    {
+      "name": "X",
+      "users": [
+        {
+          "username": "PLAsTOiSE",
+          "pages": [
+            {
+              "name": "Perfil principal",
+              "url": "https://x.com/PLAsTOiSE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Instagram",
+      "users": [
+        {
+          "username": "plastoise",
+          "pages": [
+            {
+              "name": "Perfil principal",
+              "url": "https://www.instagram.com/plastoise/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GitHub",
+      "users": [
+        {
+          "username": "danimesq",
+          "pages": [
+            {
+              "name": "Perfil principal",
+              "url": "https://github.com/danimesq"
+            },
+            {
+              "name": "archiveis-unleashed",
+              "url": "https://github.com/danimesq/archiveis-unleashed"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
