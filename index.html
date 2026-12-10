@@ -210,7 +210,7 @@
           .sort((a, b) => (a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName)));
         const user = el("details", "user");
         const userSummary = el("summary", "user-head");
-        userSummary.append(el("strong", "", "@" + username), el("span", "meta", userItems.length + " página(s)"));
+        userSummary.append(el("strong", "", "@" + (userItems[0].displayUsername || username)), el("span", "meta", userItems.length + " página(s)"));
         user.append(userSummary);
         userItems.forEach(item => user.append(renderPage(item)));
         usersBox.append(user);
@@ -251,6 +251,7 @@
             throw new Error("A plataforma ou username não corresponde à URL: " + page.url);
           }
           if (typeof page.name === "string" && page.name.trim()) item.pageName = page.name.trim();
+          item.displayUsername = userEntry.username;
           parsed.push(item);
         }
       }
