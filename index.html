@@ -38,6 +38,12 @@
     .page-url, .meta { color: #9aa5b7; font-size: .83rem; overflow-wrap: anywhere; }
     .page-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
     .page-actions button { padding: 6px 9px; font-size: .85rem; }
+    .variants { flex-basis: 100%; margin-top: 8px; border-top: 1px solid #303643; padding-top: 8px; }
+    .variants > summary { cursor: pointer; color: #b9c9e8; font-size: .88rem; }
+    .variant-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 5px 12px; max-height: 280px; overflow: auto; padding: 9px 4px; }
+    .variant-url { font: .78rem/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; color: #c7d2e5; }
+    .variant-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+    .variant-nav button { padding: 5px 9px; font-size: .8rem; }
     .danger { background: transparent; border-color: #704c55; color: #ffb8c2; }
     .empty { color: #8992a2; padding: 12px 0; }
     .primary { color: #a9d6b5; font-size: .78rem; margin-left: 6px; }
@@ -85,7 +91,7 @@
     <h2>🔒 Cooldown local</h2>
     <div id="cooldown"></div>
   </section>
-  <p class="hint">O cooldown de 30 dias começa após uma cópia bem-sucedida. O estado fica neste navegador e pode ser perdido ao limpar os dados locais ou trocar de dispositivo. O app não consulta nem submete URLs ao Archive.today e não gera combinações de variantes para contornar limites do serviço.</p>
+  <p class="hint">O cooldown de 30 dias começa após uma cópia bem-sucedida. O estado fica neste navegador e pode ser perdido ao limpar os dados locais ou trocar de dispositivo. O app não consulta nem submete URLs ao Archive.today. Cada página oferece uma visualização local, somente leitura, das combinações de capitalização do username, sem requisições externas.</p>
 </main>
 <script>
 (() => {
@@ -171,6 +177,44 @@
     saveRecords();
     render();
   }
+  // Render username capitalization variants locally, without network requests.
+  function renderVariants(item, details) {
+    const letters = [...item.username].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
+    const total = 1n << BigInt(letters.length);
+    const pageSize = 100n;
+    let page = 0n;
+    const summary = el("summary", "", "Variantes de maiúsculas/minúsculas (" + total.toString() + ")");
+    const nav = el("div", "variant-nav");
+    const list = el("div", "variant-list");
+    const prev = el("button", "", "← Anterior");
+    const next = el("button", "", "Próximas →");
+    const label = el("span", "meta");
+    prev.type = next.type = "button";
+    function draw() {
+      list.replaceChildren();
+      const start = page * pageSize;
+      const end = start + pageSize < total ? start + pageSize : total;
+      for (let n = start; n < end; n++) {
+        const chars = [...item.username];
+        letters.forEach((position, bit) => {
+          chars[position] = ((n >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
+        });
+        const username = chars.join("");
+        const url = item.url.replace(/^(https?:\\/\\/[^/]+\\/)[^/]+/, "$1" + username);
+        list.append(el("div", "variant-url", url));
+      }
+      const pages = (total + pageSize - 1n) / pageSize;
+      label.textContent = (page + 1n) + " / " + pages + " páginas";
+      prev.disabled = page === 0n;
+      next.disabled = end >= total;
+    }
+    prev.addEventListener("click", () => { if (page > 0n) { page--; draw(); } });
+    next.addEventListener("click", () => { if ((page + 1n) * pageSize < total) { page++; draw(); } });
+    nav.append(prev, label, next);
+    details.append(summary, nav, list);
+    details.addEventListener("toggle", () => { if (details.open && !details.dataset.ready) { details.dataset.ready = "1"; draw(); } });
+  }
+
   function renderPage(item) {
     const row = el("div", "page");
     const info = el("div", "page-info");
@@ -192,6 +236,9 @@
     remove.addEventListener("click", () => removePage(item));
     actions.append(remove);
     row.append(info, actions);
+    const variants = el("details", "variants");
+    renderVariants(item, variants);
+    row.append(variants);
     return row;
   }
   function render() {
