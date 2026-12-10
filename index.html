@@ -4,233 +4,297 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <title>Archive Queue</title>
+  <title>Archive.is Unleashed</title>
   <style>
     :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; background: #111318; color: #f1f3f8; }
-    main { width: min(760px, 100% - 32px); margin: 48px auto; }
-    h1 { margin-bottom: 4px; letter-spacing: -.04em; }
+    main { width: min(820px, 100% - 32px); margin: 42px auto; }
+    h1 { margin: 0 0 4px; letter-spacing: -.04em; }
+    h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    h3 { margin: 0; font-size: 1rem; }
     .sub, .hint, .meta { color: #a5adbd; }
-    .panel { padding: 20px; border: 1px solid #303643; border-radius: 16px; background: #191d25; margin: 22px 0; }
+    .panel { padding: 20px; border: 1px solid #303643; border-radius: 16px; background: #191d25; margin: 20px 0; }
     form { display: flex; gap: 10px; }
-    input { min-width: 0; flex: 1; padding: 13px 14px; border: 1px solid #414958; border-radius: 10px; color: inherit; background: #101319; font: inherit; }
-    button { border: 1px solid #596579; border-radius: 10px; padding: 10px 14px; color: #fff; background: #303b50; font: inherit; cursor: pointer; }
-    button:hover { background: #40516d; }
-    button:focus-visible, input:focus-visible { outline: 2px solid #9abaff; outline-offset: 2px; }
-    .item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid #303643; }
-    .item:last-child { border-bottom: 0; }
-    .url { min-width: 0; overflow-wrap: anywhere; }
-    .meta { font-size: .86rem; }
-    .empty { color: #8992a2; padding: 10px 0; }
+    input { min-width: 0; flex: 1; padding: 12px 14px; border: 1px solid #414958; border-radius: 10px; color: inherit; background: #101319; font: inherit; }
+    button, .file-label { border: 1px solid #596579; border-radius: 10px; padding: 9px 13px; color: #fff; background: #303b50; font: inherit; cursor: pointer; }
+    button:hover, .file-label:hover { background: #40516d; }
+    button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #9abaff; outline-offset: 2px; }
+    .toolbar, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .folder { border: 1px solid #303643; border-radius: 12px; margin: 10px 0; overflow: hidden; background: #141820; }
+    .folder > summary { list-style: none; cursor: pointer; padding: 13px 15px; display: flex; justify-content: space-between; gap: 12px; align-items: center; font-weight: 650; }
+    .folder > summary::-webkit-details-marker { display: none; }
+    .folder > summary::before { content: "▸"; color: #9abaff; }
+    .folder[open] > summary::before { content: "▾"; }
+    .folder > summary .count { margin-left: auto; color: #9aa5b7; font-size: .85rem; font-weight: 400; }
+    .users { padding: 0 12px 12px 28px; }
+    .user { border-top: 1px solid #303643; padding: 11px 0 2px; }
+    .user-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .user-head strong { overflow-wrap: anywhere; }
+    .page { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 10px; margin: 5px 0; border-radius: 9px; background: #1d2430; }
+    .page-info { min-width: 0; overflow-wrap: anywhere; }
+    .page-name { font-weight: 550; }
+    .page-url, .meta { color: #9aa5b7; font-size: .83rem; overflow-wrap: anywhere; }
+    .page-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+    .page-actions button { padding: 6px 9px; font-size: .85rem; }
     .danger { background: transparent; border-color: #704c55; color: #ffb8c2; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    @media (max-width: 560px) { form, .item { align-items: stretch; flex-direction: column; } button { width: 100%; } .item .actions { display: grid; grid-template-columns: 1fr 1fr; } }
+    .empty { color: #8992a2; padding: 12px 0; }
+    .primary { color: #a9d6b5; font-size: .78rem; margin-left: 6px; }
+    .status { min-height: 1.4em; }
+    .hidden { display: none; }
+    input[type=file] { display: none; }
+    @media (max-width: 600px) {
+      form { flex-direction: column; }
+      form button { width: 100%; }
+      .page { align-items: stretch; flex-direction: column; }
+      .page-actions button { flex: 1; }
+      .users { padding-left: 15px; }
+    }
   </style>
 </head>
 <body>
 <main>
-  <h1>📚 Archive Queue</h1>
-  <p class="sub">Uma fila local para organizar URLs de perfis e repositórios.</p>
+  <h1>🗂️ Archive.is Unleashed</h1>
+  <p class="sub">Um catálogo local organizado por plataforma → user → página.</p>
 
-  <section class="panel" aria-labelledby="add-title">
-    <h2 id="add-title">Adicionar URL</h2>
+  <section class="panel">
+    <h2>Adicionar página</h2>
     <form id="add-form">
-      <input id="url-input" type="url" placeholder="https://x.com/PLAsTOiSE" autocomplete="url" required>
-      <button type="submit">Adicionar</button>
+      <input id="url-input" type="url" placeholder="https://github.com/danimesq/archiveis-unleashed" autocomplete="url" required>
+      <button type="submit">Adicionar ao catálogo</button>
     </form>
-    <p class="hint">Aceita X, Instagram e GitHub. URLs equivalentes são agrupadas para evitar duplicatas locais.</p>
-    <p id="status" class="meta" role="status" aria-live="polite"></p>
+    <p class="hint">A URL determina a plataforma, o username e a página. A URL raiz do username é sempre a página principal.</p>
+    <p id="status" class="meta status" role="status" aria-live="polite"></p>
   </section>
 
-  <section class="panel" aria-labelledby="queue-title">
-    <h2 id="queue-title">📋 Disponíveis <span id="queue-count" class="meta"></span></h2>
-    <div id="queue-list"></div>
+  <section class="panel">
+    <div class="toolbar" style="justify-content:space-between;align-items:center">
+      <h2>📁 Catálogo</h2>
+      <div class="toolbar">
+        <button id="refresh" type="button">Atualizar catálogo</button>
+        <label class="file-label" for="import-file">Importar JSON</label>
+        <input id="import-file" type="file" accept="application/json,.json">
+      </div>
+    </div>
+    <p class="hint">Abra uma plataforma para ver os usernames. Abra cada username para encontrar o perfil principal e suas páginas.</p>
+    <div id="catalog"></div>
   </section>
 
-  <section class="panel" aria-labelledby="cooldown-title">
-    <h2 id="cooldown-title">🔒 Em cooldown <span id="locked-count" class="meta"></span></h2>
-    <div id="locked-list"></div>
+  <section class="panel">
+    <h2>🔒 Cooldown local</h2>
+    <div id="cooldown"></div>
   </section>
-
-  <p class="hint">Os registros ficam somente neste navegador, em localStorage. O prazo de 30 dias começa depois que a cópia é concluída. O armazenamento local pode ser apagado pelo navegador e não é um mecanismo de controle remoto.</p>
+  <p class="hint">O cooldown de 30 dias começa após uma cópia bem-sucedida. O estado fica neste navegador e pode ser perdido ao limpar os dados locais ou trocar de dispositivo. O app não consulta nem submete URLs ao Archive.today e não gera combinações de variantes para contornar limites do serviço.</p>
 </main>
-
 <script>
 (() => {
   "use strict";
-
   const STORAGE_KEY = "archive-queue-v1";
   const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
-  const ALLOWED_HOSTS = new Set(["x.com", "twitter.com", "instagram.com", "github.com"]);
+  const HOSTS = {
+    "x.com": "X", "twitter.com": "X",
+    "instagram.com": "Instagram",
+    "github.com": "GitHub"
+  };
+  const $ = selector => document.querySelector(selector);
+  const catalogEl = $("#catalog");
+  const statusEl = $("#status");
+  let catalog = [];
+  let records = loadRecords();
 
-  const form = document.querySelector("#add-form");
-  const input = document.querySelector("#url-input");
-  const status = document.querySelector("#status");
-  const queueList = document.querySelector("#queue-list");
-  const lockedList = document.querySelector("#locked-list");
-
-  function loadState() {
+  function loadRecords() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    } catch { return {}; }
   }
-
-  let records = loadState();
-
-  function persist() {
+  function saveRecords() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   }
-
-  // Canonicalize only the account/repository identity, not deeper GitHub paths.
-  function canonicalize(raw) {
+  function normalize(raw) {
     let url;
-    try {
-      url = new URL(raw.trim());
-    } catch {
-      throw new Error("Digite uma URL válida, incluindo https://.");
-    }
-
-    if (url.protocol !== "https:" && url.protocol !== "http:") {
-      throw new Error("Use uma URL HTTP ou HTTPS.");
-    }
-
+    try { url = new URL(raw.trim()); }
+    catch { throw new Error("Digite uma URL válida, incluindo https://."); }
+    if (!["https:", "http:"].includes(url.protocol)) throw new Error("Use uma URL HTTP ou HTTPS.");
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    if (!ALLOWED_HOSTS.has(host)) {
-      throw new Error("Domínio não suportado. Use X, Instagram ou GitHub.");
-    }
-
-    const segments = url.pathname.split("/").filter(Boolean);
-    if (!segments.length) {
-      throw new Error("A URL precisa apontar para um perfil ou repositório.");
-    }
-
-    // X and Instagram profile handles are case-insensitive.
-    // GitHub owner/repository names are normalized; deeper paths retain case.
-    if (host === "x.com" || host === "twitter.com" || host === "instagram.com") {
-      if (segments.length !== 1) throw new Error("Informe somente a URL do perfil.");
-      segments[0] = segments[0].toLowerCase();
-    } else {
-      segments[0] = segments[0].toLowerCase();
-      if (segments.length >= 2) segments[1] = segments[1].toLowerCase();
-    }
-
-    const canonicalHost = host === "twitter.com" ? "x.com" : host;
-    return "https://" + canonicalHost + "/" + segments.map(encodeURIComponent).join("/");
+    const platform = HOSTS[host];
+    if (!platform) throw new Error("Domínio não suportado. Use X, Instagram ou GitHub.");
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (!parts.length) throw new Error("A URL precisa conter um username.");
+    if (platform !== "GitHub" && parts.length !== 1) throw new Error("X e Instagram aceitam somente a página principal do perfil.");
+    const username = decodeURIComponent(parts[0]).toLowerCase();
+    const pageParts = platform === "GitHub" ? parts.slice(1) : [];
+    const pagePath = pageParts.map((part, index) => index === 0 ? part.toLowerCase() : part).join("/");
+    const canonicalHost = platform === "X" ? "x.com" : host;
+    const canonicalUrl = "https://" + canonicalHost + "/" + [username, pagePath].filter(Boolean).join("/");
+    const pageName = pagePath ? pagePath : "Perfil principal";
+    return { platform, username, pageName, url: canonicalUrl };
   }
-
-  function makeElement(tag, className, text) {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text !== undefined) element.textContent = text;
-    return element;
+  function keyFor(item) { return item.platform + "|" + item.username + "|" + item.url; }
+  function mergeItem(item) {
+    const key = keyFor(item);
+    const exists = catalog.some(entry => keyFor(entry) === key);
+    if (!exists) catalog.push(item);
+    return !exists;
   }
-
-  function remainingTime(ms) {
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function cooldownRemaining(item) {
+    const record = records[item.url];
+    return record && record.copiedAt ? COOLDOWN_MS - (Date.now() - Number(record.copiedAt)) : 0;
+  }
+  function remainingText(ms) {
     const days = Math.floor(ms / 86400000);
     const hours = Math.floor((ms % 86400000) / 3600000);
-    return days > 0 ? days + "d " + hours + "h restantes" : Math.ceil(ms / 3600000) + "h restantes";
+    return days > 0 ? days + "d " + hours + "h restantes" : Math.max(1, Math.ceil(ms / 3600000)) + "h restantes";
   }
-
-  async function copyRecord(key) {
-    const record = records[key];
-    if (!record) return;
-
+  async function copyPage(item) {
     try {
-      await navigator.clipboard.writeText(record.url);
-      // Start the cooldown only after the clipboard operation succeeds.
-      record.copiedAt = Date.now();
-      persist();
-      status.textContent = "URL copiada. Cooldown de 30 dias iniciado.";
+      await navigator.clipboard.writeText(item.url);
+      records[item.url] = { copiedAt: Date.now() };
+      saveRecords();
+      statusEl.textContent = "URL copiada. Cooldown local de 30 dias iniciado.";
       render();
     } catch {
-      status.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
+      statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
     }
   }
-
-  function removeRecord(key) {
-    if (!window.confirm("Remover esta URL e seu histórico local?")) return;
-    delete records[key];
-    persist();
+  function removePage(item) {
+    if (!confirm("Remover esta página do catálogo e apagar seu histórico local?")) return;
+    catalog = catalog.filter(entry => keyFor(entry) !== keyFor(item));
+    delete records[item.url];
+    saveRecords();
     render();
   }
-
-  function renderGroup(container, entries, locked) {
+  function renderPage(item) {
+    const row = el("div", "page");
+    const info = el("div", "page-info");
+    const title = el("div", "page-name", item.pageName);
+    if (item.pageName === "Perfil principal") title.append(el("span", "primary", "PRINCIPAL"));
+    info.append(title, el("div", "page-url", item.url));
+    const actions = el("div", "page-actions");
+    const remaining = cooldownRemaining(item);
+    if (remaining > 0) {
+      actions.append(el("span", "meta", remainingText(remaining)));
+    } else {
+      const copy = el("button", "", "📋 Copiar");
+      copy.type = "button";
+      copy.addEventListener("click", () => copyPage(item));
+      actions.append(copy);
+    }
+    const remove = el("button", "danger", "Remover");
+    remove.type = "button";
+    remove.addEventListener("click", () => removePage(item));
+    actions.append(remove);
+    row.append(info, actions);
+    return row;
+  }
+  function render() {
+    catalogEl.replaceChildren();
+    const platforms = [...new Set(catalog.map(item => item.platform))].sort();
+    if (!platforms.length) catalogEl.append(el("p", "empty", "Catálogo vazio. Adicione uma URL ou importe um arquivo JSON."));
+    for (const platform of platforms) {
+      const platformItems = catalog.filter(item => item.platform === platform);
+      const folder = el("details", "folder");
+      const summary = el("summary");
+      summary.append(el("span", "", platform), el("span", "count", platformItems.length + " página(s)"));
+      folder.append(summary);
+      const usersBox = el("div", "users");
+      const usernames = [...new Set(platformItems.map(item => item.username))].sort();
+      for (const username of usernames) {
+        const userItems = platformItems.filter(item => item.username === username)
+          .sort((a, b) => (a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName)));
+        const user = el("details", "user");
+        const userSummary = el("summary", "user-head");
+        userSummary.append(el("strong", "", "@" + username), el("span", "meta", userItems.length + " página(s)"));
+        user.append(userSummary);
+        userItems.forEach(item => user.append(renderPage(item)));
+        usersBox.append(user);
+      }
+      folder.append(usersBox);
+      catalogEl.append(folder);
+    }
+    renderCooldown();
+  }
+  function renderCooldown() {
+    const container = $("#cooldown");
     container.replaceChildren();
-
-    if (!entries.length) {
-      container.append(makeElement("p", "empty", locked ? "Nenhuma URL em cooldown." : "Sua fila está vazia."));
+    const locked = catalog.filter(item => cooldownRemaining(item) > 0);
+    if (!locked.length) {
+      container.append(el("p", "empty", "Nenhuma página em cooldown."));
       return;
     }
-
-    for (const [key, record, remaining] of entries) {
-      const row = makeElement("div", "item");
-      const info = makeElement("div", "url");
-      info.append(makeElement("div", "", record.url));
-      info.append(makeElement("div", "meta", locked ? remainingTime(remaining) : "Pronta para copiar"));
-
-      const actions = makeElement("div", "actions");
-      if (!locked) {
-        const copy = makeElement("button", "", "📋 Copiar");
-        copy.type = "button";
-        copy.addEventListener("click", () => copyRecord(key));
-        actions.append(copy);
-      }
-      const remove = makeElement("button", "danger", "Remover");
-      remove.type = "button";
-      remove.addEventListener("click", () => removeRecord(key));
-      actions.append(remove);
-
-      row.append(info, actions);
+    locked.forEach(item => {
+      const row = el("div", "page");
+      const info = el("div", "page-info");
+      info.append(el("div", "page-name", item.platform + " / @" + item.username + " / " + item.pageName));
+      info.append(el("div", "page-url", item.url));
+      row.append(info, el("span", "meta", remainingText(cooldownRemaining(item))));
       container.append(row);
-    }
+    });
   }
-
-  function render() {
-    const now = Date.now();
-    const available = [];
-    const locked = [];
-
-    for (const [key, record] of Object.entries(records)) {
-      const copiedAt = Number(record.copiedAt) || 0;
-      const remaining = copiedAt ? COOLDOWN_MS - (now - copiedAt) : 0;
-      if (remaining > 0) locked.push([key, record, remaining]);
-      else available.push([key, record, 0]);
+  function validateCatalog(data) {
+    if (!data || !Array.isArray(data.platforms)) throw new Error("JSON inválido: esperado um objeto com a lista platforms.");
+    const parsed = [];
+    for (const platformEntry of data.platforms) {
+      if (!platformEntry || typeof platformEntry.name !== "string" || !Array.isArray(platformEntry.users)) continue;
+      for (const userEntry of platformEntry.users) {
+        if (!userEntry || typeof userEntry.username !== "string" || !Array.isArray(userEntry.pages)) continue;
+        for (const page of userEntry.pages) {
+          if (!page || typeof page.url !== "string") continue;
+          const item = normalize(page.url);
+          if (item.platform !== platformEntry.name || item.username !== userEntry.username.toLowerCase()) {
+            throw new Error("A plataforma ou username não corresponde à URL: " + page.url);
+          }
+          if (typeof page.name === "string" && page.name.trim()) item.pageName = page.name.trim();
+          parsed.push(item);
+        }
+      }
     }
-
-    available.sort((a, b) => a[1].url.localeCompare(b[1].url));
-    locked.sort((a, b) => a[2] - b[2]);
-
-    document.querySelector("#queue-count").textContent = "(" + available.length + ")";
-    document.querySelector("#locked-count").textContent = "(" + locked.length + ")";
-    renderGroup(queueList, available, false);
-    renderGroup(lockedList, locked, true);
+    return parsed;
   }
-
-  form.addEventListener("submit", event => {
+  async function loadRemoteCatalog() {
+    const response = await fetch("./targets.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Não foi possível carregar targets.json (" + response.status + ").");
+    const data = await response.json();
+    const incoming = validateCatalog(data);
+    incoming.forEach(mergeItem);
+    render();
+    statusEl.textContent = incoming.length + " página(s) carregada(s) do catálogo remoto. Histórico local preservado.";
+  }
+  $("#add-form").addEventListener("submit", event => {
     event.preventDefault();
-    status.textContent = "";
-
     try {
-      const url = canonicalize(input.value);
-      if (records[url]) {
-        status.textContent = "Essa URL já está registrada na fila ou no cooldown.";
+      const item = normalize($("#url-input").value);
+      if (!mergeItem(item)) {
+        statusEl.textContent = "Essa página já está no catálogo.";
         return;
       }
-      records[url] = { url, copiedAt: null };
-      persist();
-      input.value = "";
-      status.textContent = "URL adicionada à fila.";
+      $("#url-input").value = "";
       render();
-    } catch (error) {
-      status.textContent = error.message;
-    }
+      statusEl.textContent = "Página adicionada em " + item.platform + " → @" + item.username + ".";
+    } catch (error) { statusEl.textContent = error.message; }
   });
-
+  $("#refresh").addEventListener("click", () => loadRemoteCatalog().catch(error => { statusEl.textContent = error.message; }));
+  $("#import-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      validateCatalog(data).forEach(mergeItem);
+      render();
+      statusEl.textContent = "Catálogo importado. Histórico local preservado.";
+    } catch (error) { statusEl.textContent = error.message; }
+    event.target.value = "";
+  });
   render();
+  loadRemoteCatalog().catch(() => {
+    statusEl.textContent = "Catálogo remoto indisponível. Você ainda pode adicionar URLs ou importar um JSON.";
+  });
 })();
 </script>
 </body>
