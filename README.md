@@ -1,28 +1,62 @@
 # archiveis-unleashed
 
-Miniapp HTML self-contained para organizar URLs de perfis e repositórios numa fila local.
+Miniapp HTML para organizar páginas por **plataforma → user → página**, com histórico e cooldown local.
 
 ## Uso
 
-1. Abra `index.html` num navegador moderno.
-2. Adicione uma URL de perfil do X/Instagram ou uma URL do GitHub.
-3. Copie uma URL disponível. Após a cópia bem-sucedida, ela entra num cooldown local de 30 dias.
-4. Quando o prazo terminar, ela volta automaticamente à fila de disponíveis.
+1. Abra o app publicado ou sirva os arquivos por HTTP.
+2. O app carrega `targets.json` automaticamente.
+3. Expanda uma plataforma e depois um username para ver as páginas.
+4. Copie uma página disponível. Após a cópia bem-sucedida, ela entra em cooldown local de 30 dias.
+5. Adicione URLs manualmente ou importe outro catálogo JSON.
+
+## Estrutura do catálogo
+
+O arquivo `targets.json` mantém a hierarquia explícita:
+
+- `platforms[]`: plataforma (X, Instagram, GitHub).
+- `users[]`: usernames dentro daquela plataforma.
+- `pages[]`: URLs pertencentes ao username.
+- A URL principal do user é representada por uma página chamada `Perfil principal`.
+
+Exemplo:
+
+```json
+{
+  "platforms": [
+    {
+      "name": "GitHub",
+      "users": [
+        {
+          "username": "danimesq",
+          "pages": [
+            { "name": "Perfil principal", "url": "https://github.com/danimesq" },
+            { "name": "archiveis-unleashed", "url": "https://github.com/danimesq/archiveis-unleashed" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
 
 ## Comportamento
 
-- Sem servidor, frameworks ou dependências externas.
-- Estado persistido em `localStorage`.
-- X e Instagram: normaliza o nome do perfil para minúsculas.
-- GitHub: normaliza owner/repository, preservando a caixa de caminhos mais profundos.
-- Remove parâmetros de query, fragmentos e barras finais da identidade local.
-- A cópia inicia o cooldown somente depois que a Clipboard API confirma sucesso.
-- É possível remover manualmente qualquer registro.
+- Sem servidor próprio, frameworks ou dependências externas.
+- O catálogo remoto é um arquivo estático (`targets.json`) carregado do mesmo diretório do app.
+- Também é possível importar um JSON local.
+- Histórico/cooldown persistido em `localStorage`, separado do catálogo.
+- Atualizar ou importar o catálogo não apaga o histórico local.
+- X e Instagram: username normalizado para minúsculas.
+- GitHub: username e primeiro segmento de página normalizados; caminhos mais profundos preservam a caixa.
+- URLs equivalentes são consolidadas para evitar duplicatas locais.
 
-## Limitações
+## Limitações e privacidade
 
-O cooldown é uma conveniência local, não um controle de acesso. Limpar os dados do navegador, usar outro perfil/dispositivo ou alterar o relógio do sistema pode alterar o comportamento. O miniapp não consulta nem submete URLs ao Archive.today.
+O cooldown é uma conveniência local, não um controle de acesso. Limpar os dados do navegador, usar outro perfil/dispositivo ou alterar o relógio do sistema pode alterar o comportamento.
 
-## Privacidade
+O app não consulta nem submete URLs ao Archive.today e não gera combinações de variantes para contornar limites do serviço. A única chamada de rede do app é o carregamento do arquivo público `targets.json`; URLs e timestamps de uso permanecem no armazenamento local.
 
-As URLs e os timestamps ficam no armazenamento local do navegador. Não há telemetria nem chamadas de rede.
+## Desenvolvimento
+
+Edite `targets.json` para adicionar plataformas, users e páginas suportados. O parser atual aceita X, Instagram e GitHub.
