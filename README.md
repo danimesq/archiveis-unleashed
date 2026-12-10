@@ -64,4 +64,4 @@ Edite `targets.json` para adicionar plataformas, users e páginas suportados. O 
 
 ## Variantes de capitalização
 
-Cada página possui uma seção expansível com as combinações de maiúsculas e minúsculas do username presente na URL. Por exemplo, `plastoise` gera 256 combinações. A lista é paginada em blocos de até 100 itens para evitar renderizações gigantes. O visualizador é local e somente leitura: não consulta, submete nem copia automaticamente variantes para o Archive.today.
+Cada página possui uma seção expansível com as combinações de maiúsculas e minúsculas do username presente na URL. A lista mostra **5 variantes por página**. Ao copiar uma variante, ela é registrada no histórico local e ocultada da listagem normal; o controle **Mostrar já copiadas** permite voltar a exibi-las. As variantes copiadas aparecem identificadas e não podem ser copiadas novamente pela mesma visualização. A geração é preguiçosa, sem materializar todas as combinações de uma vez, e não realiza requisições externas.
