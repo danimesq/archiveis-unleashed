@@ -312,7 +312,6 @@
         });
         list.append(row);
       }
-      const copiedCount = Object.keys(records).filter(url => url.startsWith(item.url.split("/").slice(0, 3).join("/") + "/") && records[url] && records[url].copiedAt).length;
       const copiedVariantCount = Object.keys(records).filter(url => {
         if (!records[url] || !records[url].copiedAt) return false;
         try {
@@ -330,7 +329,7 @@
         " · " + visible.length + " itens · " + (showCopied ? "incluindo copiadas" : "copiadas ocultas");
       prev.disabled = history.length === 0;
       next.disabled = nextCursor >= total;
-      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + copiedCount + ")";
+      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + copiedVariantCount + ")";
       if (!visible.length) list.append(el("p", "empty", showCopied ? "Nenhuma variante nesta página." : "Todas as variantes restantes já foram copiadas."));
     }
 
