@@ -402,7 +402,7 @@
         }))
     }));
     const data = { platforms };
-    const blob = new Blob([JSON.stringify(data, null, 2) + "\\n"], { type: "application/json;charset=utf-8" });
+    const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = objectUrl;
