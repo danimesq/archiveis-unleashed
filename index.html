@@ -100,6 +100,7 @@
       <h2>📁 Catálogo</h2>
       <div class="toolbar">
         <button id="refresh" type="button">Atualizar catálogo</button>
+        <button id="export-json" type="button">Baixar JSON</button>
         <label class="file-label" for="import-file">Importar JSON</label>
         <input id="import-file" type="file" accept="application/json,.json">
       </div>
@@ -386,6 +387,32 @@
     }
     return parsed;
   }
+  // Export the current in-memory catalog using the same schema accepted by validateCatalog().
+  function exportCatalog() {
+    const platforms = [...new Set(catalog.map(item => item.platform))].sort().map(name => ({
+      name,
+      users: [...new Set(catalog.filter(item => item.platform === name).map(item => item.username))]
+        .sort()
+        .map(username => ({
+          username: catalog.find(item => item.platform === name && item.username === username)?.displayUsername || username,
+          pages: catalog
+            .filter(item => item.platform === name && item.username === username)
+            .sort((a, b) => a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName))
+            .map(item => ({ name: item.pageName, url: item.url }))
+        }))
+    }));
+    const data = { platforms };
+    const blob = new Blob([JSON.stringify(data, null, 2) + "\\n"], { type: "application/json;charset=utf-8" });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = "archiveis-unleashed-catalog.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+    statusEl.textContent = "Catálogo exportado em JSON importável (" + catalog.length + " página(s)).";
+  }
   async function loadRemoteCatalog() {
     const response = await fetch("./targets.json", { cache: "no-store" });
     if (!response.ok) throw new Error("Não foi possível carregar targets.json (" + response.status + ").");
@@ -409,6 +436,7 @@
     } catch (error) { statusEl.textContent = error.message; }
   });
   $("#refresh").addEventListener("click", () => loadRemoteCatalog().catch(error => { statusEl.textContent = error.message; }));
+  $("#export-json").addEventListener("click", exportCatalog);
   $("#import-file").addEventListener("change", async event => {
     const file = event.target.files[0];
     if (!file) return;
