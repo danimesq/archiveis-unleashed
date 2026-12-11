@@ -219,6 +219,11 @@
     document.querySelectorAll("[data-countdown-url]").forEach(node => {
       const record = records[node.dataset.countdownUrl];
       const remaining = record && record.copiedAt ? COOLDOWN_MS - (Date.now() - Number(record.copiedAt)) : 0;
+      if (remaining <= 0) {
+        // Re-render the selected tab so the item leaves "Já copiadas" immediately.
+        node.closest(".copied-panel")?.querySelector(".pill-tab.active")?.click();
+        return;
+      }
       node.textContent = countdownText(remaining);
     });
   }
