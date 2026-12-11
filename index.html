@@ -91,7 +91,7 @@
       <input id="url-input" type="url" placeholder="https://github.com/danimesq/archiveis-unleashed" autocomplete="url" required>
       <button type="submit">Adicionar ao catálogo</button>
     </form>
-    <p class="hint">A URL determina a plataforma, o username e a página. A URL raiz do username é sempre a página principal.</p>
+    <p class="hint">A URL determina a plataforma, o username e a página. A URL raiz do username é sempre a página principal. O catálogo é salvo somente neste navegador.</p>
     <p id="status" class="meta status" role="status" aria-live="polite"></p>
   </section>
 
@@ -99,7 +99,6 @@
     <div class="toolbar" style="justify-content:space-between;align-items:center">
       <h2>📁 Catálogo</h2>
       <div class="toolbar">
-        <button id="refresh" type="button">Atualizar catálogo</button>
         <button id="export-json" type="button">Baixar JSON</button>
         <label class="file-label" for="import-file">Importar JSON</label>
         <input id="import-file" type="file" accept="application/json,.json">
@@ -119,6 +118,7 @@
 (() => {
   "use strict";
   const STORAGE_KEY = "archive-queue-v1";
+  const CATALOG_STORAGE_KEY = "archive-catalog-v1";
   const COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
   const HOSTS = {
     "x.com": "X", "twitter.com": "X",
@@ -128,9 +128,27 @@
   const $ = selector => document.querySelector(selector);
   const catalogEl = $("#catalog");
   const statusEl = $("#status");
-  let catalog = [];
+  let catalog = loadCatalog();
   let records = loadRecords();
 
+  function loadCatalog() {
+    try {
+      const value = JSON.parse(localStorage.getItem(CATALOG_STORAGE_KEY) || "[]");
+      return Array.isArray(value) ? value.filter(item => item && typeof item.platform === "string" && typeof item.username === "string" && typeof item.url === "string") : [];
+    } catch { return []; }
+  }
+  function saveCatalog() {
+    localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(catalog));
+  }
+  function aliasesFor(item) {
+    if (item.platform !== "X") return [item];
+    const url = new URL(item.url);
+    const alternateHost = url.hostname === "x.com" ? "twitter.com" : "x.com";
+    return [item, { ...item, url: "https://" + alternateHost + url.pathname }];
+  }
+  function mergeWithAliases(item) {
+    return aliasesFor(item).reduce((added, alias) => mergeItem(alias) || added, false);
+  }
   function loadRecords() {
     try {
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -154,8 +172,7 @@
     const username = decodeURIComponent(parts[0]).toLowerCase();
     const pageParts = platform === "GitHub" ? parts.slice(1) : [];
     const pagePath = pageParts.map((part, index) => index === 0 ? part.toLowerCase() : part).join("/");
-    const canonicalHost = platform === "X" ? "x.com" : host;
-    const canonicalUrl = "https://" + canonicalHost + "/" + [username, pagePath].filter(Boolean).join("/");
+    const canonicalUrl = "https://" + host + "/" + [username, pagePath].filter(Boolean).join("/");
     const pageName = pagePath ? pagePath : "Perfil principal";
     return { platform, username, pageName, url: canonicalUrl };
   }
@@ -163,7 +180,10 @@
   function mergeItem(item) {
     const key = keyFor(item);
     const exists = catalog.some(entry => keyFor(entry) === key);
-    if (!exists) catalog.push(item);
+    if (!exists) {
+      catalog.push(item);
+      saveCatalog();
+    }
     return !exists;
   }
   function el(tag, className, text) {
@@ -203,8 +223,10 @@
   }
   function removePage(item) {
     if (!confirm("Remover esta página do catálogo e apagar seu histórico local?")) return;
-    catalog = catalog.filter(entry => keyFor(entry) !== keyFor(item));
-    delete records[item.url];
+    const aliases = aliasesFor(item);
+    catalog = catalog.filter(entry => !aliases.some(alias => keyFor(alias) === keyFor(entry)));
+    aliases.forEach(alias => delete records[alias.url]);
+    saveCatalog();
     saveRecords();
     render();
   }
@@ -381,7 +403,7 @@
           }
           if (typeof page.name === "string" && page.name.trim()) item.pageName = page.name.trim();
           item.displayUsername = userEntry.username;
-          parsed.push(item);
+          parsed.push(...aliasesFor(item));
         }
       }
     }
@@ -413,21 +435,12 @@
     URL.revokeObjectURL(objectUrl);
     statusEl.textContent = "Catálogo exportado em JSON importável (" + catalog.length + " página(s)).";
   }
-  async function loadRemoteCatalog() {
-    const response = await fetch("./targets.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("Não foi possível carregar targets.json (" + response.status + ").");
-    const data = await response.json();
-    const incoming = validateCatalog(data);
-    incoming.forEach(mergeItem);
-    render();
-    statusEl.textContent = incoming.length + " página(s) carregada(s) do catálogo remoto. Histórico local preservado.";
-  }
   $("#add-form").addEventListener("submit", event => {
     event.preventDefault();
     try {
       const item = normalize($("#url-input").value);
-      if (!mergeItem(item)) {
-        statusEl.textContent = "Essa página já está no catálogo.";
+      if (!mergeWithAliases(item)) {
+        statusEl.textContent = "Essa página e suas variantes de domínio já estão no catálogo.";
         return;
       }
       $("#url-input").value = "";
@@ -435,7 +448,6 @@
       statusEl.textContent = "Página adicionada em " + item.platform + " → @" + item.username + ".";
     } catch (error) { statusEl.textContent = error.message; }
   });
-  $("#refresh").addEventListener("click", () => loadRemoteCatalog().catch(error => { statusEl.textContent = error.message; }));
   $("#export-json").addEventListener("click", exportCatalog);
   $("#import-file").addEventListener("change", async event => {
     const file = event.target.files[0];
@@ -449,9 +461,9 @@
     event.target.value = "";
   });
   render();
-  loadRemoteCatalog().catch(() => {
-    statusEl.textContent = "Catálogo remoto indisponível. Você ainda pode adicionar URLs ou importar um JSON.";
-  });
+  statusEl.textContent = catalog.length
+    ? "Catálogo local carregado (" + catalog.length + " URL(s))."
+    : "Catálogo vazio. Adicione URLs ou importe um JSON para começar.";
 })();
 </script>
 </body>
