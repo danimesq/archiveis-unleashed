@@ -201,6 +201,23 @@
     const hours = Math.floor((ms % 86400000) / 3600000);
     return days > 0 ? days + "d " + hours + "h restantes" : Math.max(1, Math.ceil(ms / 3600000)) + "h restantes";
   }
+  function countdownText(ms) {
+    if (ms <= 0) return "Cooldown encerrado";
+    const seconds = Math.floor(ms / 1000);
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return days + "d " + String(hours).padStart(2, "0") + "h " +
+      String(minutes).padStart(2, "0") + "m " + String(secs).padStart(2, "0") + "s";
+  }
+  function updateCountdowns() {
+    document.querySelectorAll("[data-countdown-url]").forEach(node => {
+      const record = records[node.dataset.countdownUrl];
+      const remaining = record && record.copiedAt ? COOLDOWN_MS - (Date.now() - Number(record.copiedAt)) : 0;
+      node.textContent = countdownText(remaining);
+    });
+  }
   // Keep the item in the layout until its PS1-style shrink animation finishes.
   function animateCopiedAway(node, onComplete) {
     if (!node || !node.isConnected) {
@@ -274,6 +291,14 @@
         const copy = el("button", "", variant.copied ? "Já copiada" : "📋 Copiar");
         copy.type = "button";
         copy.disabled = variant.copied;
+        if (variant.copied) {
+          const countdown = el("span", "meta", "");
+          countdown.dataset.countdownUrl = variant.url;
+          countdown.textContent = countdownText(cooldownRemaining({ url: variant.url }));
+          row.append(url, countdown, copy);
+        } else {
+          row.append(url, copy);
+        }
         copy.addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(variant.url);
@@ -285,11 +310,24 @@
             statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
           }
         });
-        row.append(url, copy);
         list.append(row);
       }
       const copiedCount = Object.keys(records).filter(url => url.startsWith(item.url.split("/").slice(0, 3).join("/") + "/") && records[url] && records[url].copiedAt).length;
-      label.textContent = visible.length + " itens · " + (showCopied ? "incluindo copiadas" : "copiadas ocultas");
+      const copiedVariantCount = Object.keys(records).filter(url => {
+        if (!records[url] || !records[url].copiedAt) return false;
+        try {
+          const candidate = new URL(url);
+          const base = new URL(item.url);
+          return candidate.hostname === base.hostname &&
+            candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
+            candidate.pathname.split("/")[1]?.toLowerCase() === item.username;
+        } catch { return false; }
+      }).length;
+      const availableCount = showCopied ? total : total - BigInt(copiedVariantCount);
+      const pageCount = availableCount === 0n ? 1n : (availableCount + BigInt(pageSize - 1)) / BigInt(pageSize);
+      const currentPage = BigInt(history.length + 1);
+      label.textContent = "Página " + currentPage.toString() + " de " + pageCount.toString() +
+        " · " + visible.length + " itens · " + (showCopied ? "incluindo copiadas" : "copiadas ocultas");
       prev.disabled = history.length === 0;
       next.disabled = nextCursor >= total;
       toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + copiedCount + ")";
@@ -461,6 +499,7 @@
     event.target.value = "";
   });
   render();
+  window.setInterval(updateCountdowns, 1000);
   statusEl.textContent = catalog.length
     ? "Catálogo local carregado (" + catalog.length + " URL(s))."
     : "Catálogo vazio. Adicione URLs ou importe um JSON para começar.";
