@@ -53,6 +53,24 @@
     .status { min-height: 1.4em; }
     .hidden { display: none; }
     input[type=file] { display: none; }
+
+    /* PS1 Memory Card-style deletion: the copied link shrinks into itself. */
+    .memory-card-delete {
+      pointer-events: none;
+      transform-origin: center center;
+      animation: memory-card-delete 460ms cubic-bezier(.55, 0, .9, .35) both;
+      will-change: transform, opacity;
+    }
+    @keyframes memory-card-delete {
+      0% { opacity: 1; transform: scale(1); }
+      35% { opacity: .9; transform: scale(.72); }
+      72% { opacity: .45; transform: scale(.28); }
+      100% { opacity: 0; transform: scale(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .memory-card-delete { animation-duration: 1ms; }
+    }
+
     @media (max-width: 600px) {
       form { flex-direction: column; }
       form button { width: 100%; }
@@ -162,13 +180,22 @@
     const hours = Math.floor((ms % 86400000) / 3600000);
     return days > 0 ? days + "d " + hours + "h restantes" : Math.max(1, Math.ceil(ms / 3600000)) + "h restantes";
   }
-  async function copyPage(item) {
+  // Keep the item in the layout until its PS1-style shrink animation finishes.
+  function animateCopiedAway(node, onComplete) {
+    if (!node || !node.isConnected) {
+      onComplete();
+      return;
+    }
+    node.addEventListener("animationend", onComplete, { once: true });
+    node.classList.add("memory-card-delete");
+  }
+  async function copyPage(item, row) {
     try {
       await navigator.clipboard.writeText(item.url);
       records[item.url] = { copiedAt: Date.now() };
       saveRecords();
       statusEl.textContent = "URL copiada. Cooldown local de 30 dias iniciado.";
-      render();
+      animateCopiedAway(row, render);
     } catch {
       statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
     }
@@ -230,7 +257,7 @@
             records[variant.url] = { copiedAt: Date.now() };
             saveRecords();
             statusEl.textContent = "Variante copiada. Ela foi ocultada da lista principal.";
-            draw();
+            animateCopiedAway(row, draw);
           } catch {
             statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
           }
@@ -281,7 +308,7 @@
     } else {
       const copy = el("button", "", "📋 Copiar");
       copy.type = "button";
-      copy.addEventListener("click", () => copyPage(item));
+      copy.addEventListener("click", () => copyPage(item, row));
       actions.append(copy);
     }
     const remove = el("button", "danger", "Remover");
