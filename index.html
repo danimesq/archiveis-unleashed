@@ -134,7 +134,7 @@
   function loadCatalog() {
     try {
       const value = JSON.parse(localStorage.getItem(CATALOG_STORAGE_KEY) || "[]");
-      return Array.isArray(value) ? value.filter(item => item && typeof item.platform === "string" && typeof item.username === "string" && typeof item.url === "string") : [];
+      return Array.isArray(value) ? value.filter(item => item && typeof item.platform === "string" && typeof item.username === "string" && typeof item.url === "string").map(item => ({ ...item, username: item.username.toLowerCase(), displayUsername: item.username.toLowerCase() })) : [];
     } catch { return []; }
   }
   function saveCatalog() {
@@ -361,7 +361,7 @@
           .sort((a, b) => (a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName)));
         const user = el("details", "user");
         const userSummary = el("summary", "user-head");
-        userSummary.append(el("strong", "", "@" + (userItems[0].displayUsername || username)), el("span", "meta", userItems.length + " página(s)"));
+        userSummary.append(el("strong", "", "@" + username), el("span", "meta", userItems.length + " página(s)"));
         user.append(userSummary);
         userItems.forEach(item => user.append(renderPage(item)));
         usersBox.append(user);
@@ -402,7 +402,7 @@
             throw new Error("A plataforma ou username não corresponde à URL: " + page.url);
           }
           if (typeof page.name === "string" && page.name.trim()) item.pageName = page.name.trim();
-          item.displayUsername = userEntry.username;
+          item.displayUsername = item.username;
           parsed.push(...aliasesFor(item));
         }
       }
@@ -416,7 +416,7 @@
       users: [...new Set(catalog.filter(item => item.platform === name).map(item => item.username))]
         .sort()
         .map(username => ({
-          username: catalog.find(item => item.platform === name && item.username === username)?.displayUsername || username,
+          username,
           pages: catalog
             .filter(item => item.platform === name && item.username === username)
             .sort((a, b) => a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName))
