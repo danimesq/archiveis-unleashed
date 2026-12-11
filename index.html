@@ -47,6 +47,10 @@
     .variant-entry button { flex-shrink: 0; padding: 5px 8px; font-size: .78rem; }
     .variant-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
     .variant-nav button { padding: 5px 9px; font-size: .8rem; }
+    .copied-panel { margin-top: 12px; padding-top: 10px; border-top: 1px solid #303643; }
+    .copied-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
+    .pill-tab { border-radius: 999px; padding: 4px 10px; font-size: .78rem; background: #202733; border-color: #3a4556; color: #aeb9ca; }
+    .pill-tab.active { background: #35445d; border-color: #7892bb; color: #fff; }
     .danger { background: transparent; border-color: #704c55; color: #ffb8c2; }
     .empty { color: #8992a2; padding: 12px 0; }
     .primary { color: #a9d6b5; font-size: .78rem; margin-left: 6px; }
@@ -247,23 +251,35 @@
     saveRecords();
     render();
   }
-  // Render username capitalization variants locally, without network requests.
+  // Render available variants and keep copied variants in two small status tabs.
   function renderVariants(item, details) {
     const letters = [...item.username].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
     const total = 1n << BigInt(letters.length);
     const pageSize = 5;
     let cursor = 0n;
     let nextCursor = 0n;
-    let showCopied = false;
     const history = [];
+    let copiedTab = "active";
+    let copiedCursor = 0;
     const summary = el("summary", "", "Variantes de maiúsculas/minúsculas (" + total.toString() + ")");
     const nav = el("div", "variant-nav");
     const list = el("div", "variant-list");
     const prev = el("button", "", "← Anterior");
     const next = el("button", "", "Próximas →");
-    const toggleCopied = el("button", "", "Mostrar já copiadas");
     const label = el("span", "meta");
-    prev.type = next.type = toggleCopied.type = "button";
+    prev.type = next.type = "button";
+
+    const copiedPanel = el("div", "copied-panel");
+    const tabs = el("div", "copied-tabs");
+    const activeTab = el("button", "pill-tab active", "Já copiadas");
+    const resetTab = el("button", "pill-tab", "Reseted");
+    activeTab.type = resetTab.type = "button";
+    const copiedNav = el("div", "variant-nav");
+    const copiedPrev = el("button", "", "← Anterior");
+    const copiedNext = el("button", "", "Próximas →");
+    const copiedLabel = el("span", "meta");
+    const copiedList = el("div", "variant-list");
+    copiedPrev.type = copiedNext.type = "button";
 
     function variantAt(index) {
       const chars = [...item.username];
@@ -275,84 +291,117 @@
       return urlParts.join("/");
     }
 
-    function draw() {
+    function isThisProfileVariant(url) {
+      try {
+        const candidate = new URL(url);
+        const base = new URL(item.url);
+        return candidate.hostname === base.hostname &&
+          candidate.pathname.split("/").length === base.pathname.split("/").length &&
+          candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
+          candidate.pathname.split("/")[1]?.toLowerCase() === item.username;
+      } catch { return false; }
+    }
+
+    function drawAvailable() {
       list.replaceChildren();
       const visible = [];
       let scan = cursor;
       while (scan < total && visible.length < pageSize) {
         const url = variantAt(scan++);
-        const copied = Boolean(records[url] && records[url].copiedAt);
-        if (showCopied || !copied) visible.push({ url, copied });
+        const record = records[url];
+        const stillCooling = record && record.copiedAt && cooldownRemaining({ url }) > 0;
+        if (!stillCooling) visible.push(url);
       }
       nextCursor = scan;
-      for (const variant of visible) {
+      for (const urlValue of visible) {
         const row = el("div", "variant-entry");
-        const url = el("div", "variant-url", variant.url);
-        const copy = el("button", "", variant.copied ? "Já copiada" : "📋 Copiar");
+        const url = el("div", "variant-url", urlValue);
+        const copy = el("button", "", records[urlValue] ? "📋 Copiar novamente" : "📋 Copiar");
         copy.type = "button";
-        copy.disabled = variant.copied;
-        if (variant.copied) {
-          const countdown = el("span", "meta", "");
-          countdown.dataset.countdownUrl = variant.url;
-          countdown.textContent = countdownText(cooldownRemaining({ url: variant.url }));
-          row.append(url, countdown, copy);
-        } else {
-          row.append(url, copy);
-        }
         copy.addEventListener("click", async () => {
           try {
-            await navigator.clipboard.writeText(variant.url);
-            records[variant.url] = { copiedAt: Date.now() };
+            await navigator.clipboard.writeText(urlValue);
+            records[urlValue] = { copiedAt: Date.now() };
             saveRecords();
-            statusEl.textContent = "Variante copiada. Ela foi ocultada da lista principal.";
-            animateCopiedAway(row, draw);
+            statusEl.textContent = "Variante copiada. Cooldown local de 30 dias iniciado.";
+            animateCopiedAway(row, drawAll);
           } catch {
             statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
           }
         });
+        row.append(url, copy);
         list.append(row);
       }
-      const copiedVariantCount = Object.keys(records).filter(url => {
-        if (!records[url] || !records[url].copiedAt) return false;
-        try {
-          const candidate = new URL(url);
-          const base = new URL(item.url);
-          return candidate.hostname === base.hostname &&
-            candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
-            candidate.pathname.split("/")[1]?.toLowerCase() === item.username;
-        } catch { return false; }
-      }).length;
-      const availableCount = showCopied ? total : total - BigInt(copiedVariantCount);
+      const availableCount = total - BigInt(Object.keys(records).filter(url => isThisProfileVariant(url) && records[url]?.copiedAt && cooldownRemaining({ url }) > 0).length);
       const pageCount = availableCount === 0n ? 1n : (availableCount + BigInt(pageSize - 1)) / BigInt(pageSize);
-      const currentPage = BigInt(history.length + 1);
-      label.textContent = "Página " + currentPage.toString() + " de " + pageCount.toString() +
-        " · " + visible.length + " itens · " + (showCopied ? "incluindo copiadas" : "copiadas ocultas");
+      label.textContent = "Página " + (history.length + 1) + " de " + pageCount.toString() + " · " + visible.length + " itens disponíveis";
       prev.disabled = history.length === 0;
       next.disabled = nextCursor >= total;
-      toggleCopied.textContent = showCopied ? "Ocultar já copiadas" : "Mostrar já copiadas (" + copiedVariantCount + ")";
-      if (!visible.length) list.append(el("p", "empty", showCopied ? "Nenhuma variante nesta página." : "Todas as variantes restantes já foram copiadas."));
+      if (!visible.length) list.append(el("p", "empty", "Nenhuma variante disponível nesta página."));
     }
 
+    function drawCopied() {
+      const matching = Object.keys(records).filter(url => isThisProfileVariant(url) && records[url]?.copiedAt);
+      const entries = matching.filter(url => copiedTab === "active"
+        ? cooldownRemaining({ url }) > 0
+        : cooldownRemaining({ url }) <= 0).sort();
+      const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+      const page = Math.min(copiedCursor + 1, pageCount);
+      copiedCursor = page - 1;
+      copiedList.replaceChildren();
+      const visible = entries.slice(copiedCursor * pageSize, copiedCursor * pageSize + pageSize);
+      visible.forEach(urlValue => {
+        const row = el("div", "variant-entry");
+        const url = el("div", "variant-url", urlValue);
+        if (copiedTab === "active") {
+          const countdown = el("span", "meta", "");
+          countdown.dataset.countdownUrl = urlValue;
+          countdown.textContent = countdownText(cooldownRemaining({ url: urlValue }));
+          row.append(url, countdown);
+        } else {
+          const reset = el("span", "meta", "Pronta para copiar novamente");
+          row.append(url, reset);
+        }
+        copiedList.append(row);
+      });
+      copiedLabel.textContent = "Página " + page + " de " + pageCount + " · " + entries.length + " item(ns)";
+      copiedPrev.disabled = copiedCursor === 0;
+      copiedNext.disabled = (copiedCursor + 1) * pageSize >= entries.length;
+      if (!visible.length) copiedList.append(el("p", "empty", copiedTab === "active" ? "Nenhuma variante em cooldown." : "Nenhuma variante resetada ainda."));
+      activeTab.classList.toggle("active", copiedTab === "active");
+      resetTab.classList.toggle("active", copiedTab === "reseted");
+      activeTab.textContent = "Já copiadas (" + matching.filter(url => cooldownRemaining({ url }) > 0).length + ")";
+      resetTab.textContent = "Reseted (" + matching.filter(url => cooldownRemaining({ url }) <= 0).length + ")";
+    }
+
+    function drawAll() { drawAvailable(); drawCopied(); }
     prev.addEventListener("click", () => {
       if (!history.length) return;
       cursor = history.pop();
-      draw();
+      drawAvailable();
     });
     next.addEventListener("click", () => {
       if (nextCursor >= total) return;
       history.push(cursor);
       cursor = nextCursor;
-      draw();
+      drawAvailable();
     });
-    toggleCopied.addEventListener("click", () => {
-      showCopied = !showCopied;
-      cursor = 0n;
-      history.length = 0;
-      draw();
+    activeTab.addEventListener("click", () => { copiedTab = "active"; copiedCursor = 0; drawCopied(); });
+    resetTab.addEventListener("click", () => { copiedTab = "reseted"; copiedCursor = 0; drawCopied(); });
+    copiedPrev.addEventListener("click", () => { if (copiedCursor > 0) { copiedCursor--; drawCopied(); } });
+    copiedNext.addEventListener("click", () => { copiedCursor++; drawCopied(); });
+
+    nav.append(prev, label, next);
+    tabs.append(activeTab, resetTab);
+    copiedNav.append(copiedPrev, copiedLabel, copiedNext);
+    copiedPanel.append(tabs, copiedNav, copiedList);
+    details.append(summary, nav, list, copiedPanel);
+    details.addEventListener("toggle", () => {
+      if (details.open && !details.dataset.ready) {
+        details.dataset.ready = "1";
+        drawAll();
+      }
     });
-    nav.append(prev, label, next, toggleCopied);
-    details.append(summary, nav, list);
-    details.addEventListener("toggle", () => { if (details.open && !details.dataset.ready) { details.dataset.ready = "1"; draw(); } });
   }
 
   function renderPage(item) {
