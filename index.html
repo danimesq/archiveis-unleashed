@@ -399,15 +399,15 @@
       urlParts[2] = variantHosts[hostIndex];
       urlParts[3] = chars.join("");
       const generatedUrl = urlParts.join("/");
-      return trailingSlash ? generatedUrl.replace(/\\/+$/, "") + "/" : generatedUrl.replace(/\\/+$/, "");
+      return trailingSlash ? generatedUrl.replace(/\/+$/, "") + "/" : generatedUrl.replace(/\/+$/, "");
     }
 
     function isThisProfileVariant(url) {
       try {
         const candidate = new URL(url);
         const base = new URL(item.url);
-        const candidatePath = candidate.pathname.replace(/\\/+$/, "");
-        const basePath = base.pathname.replace(/\\/+$/, "");
+        const candidatePath = candidate.pathname.replace(/\/+$/, "");
+        const basePath = base.pathname.replace(/\/+$/, "");
         return variantHosts.includes(candidate.hostname) &&
           candidatePath.split("/").length === basePath.split("/").length &&
           candidatePath.split("/").slice(2).join("/") === basePath.split("/").slice(2).join("/") &&
