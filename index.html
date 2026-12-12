@@ -237,6 +237,26 @@
     return { platform, username, pageName, url: canonicalUrl };
   }
   function keyFor(item) { return item.platform + "|" + item.username + "|" + item.url; }
+  // X and Twitter are two hostnames for one logical profile/page.
+  function logicalPageKey(item) {
+    const url = new URL(item.url);
+    const hostKey = item.platform === "X" && ["x.com", "twitter.com"].includes(url.hostname)
+      ? "x-twitter"
+      : url.hostname;
+    return item.platform + "|" + item.username + "|" + hostKey + url.pathname;
+  }
+  function groupLogicalPages(items) {
+    const groups = new Map();
+    for (const item of items) {
+      const key = logicalPageKey(item);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+    return [...groups.values()].map(group => ({
+      ...group[0],
+      aliases: [...new Map(group.map(item => [item.url, item])).values()]
+    }));
+  }
   function mergeItem(item) {
     const key = keyFor(item);
     const exists = catalog.some(entry => keyFor(entry) === key);
@@ -324,7 +344,12 @@
       const letters = [...owner].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
       return { owner, letters, count: 1n << BigInt(letters.length) };
     });
-    const total = ownerVariants.reduce((sum, candidate) => sum + candidate.count, 0n);
+    const ownerTotal = ownerVariants.reduce((sum, candidate) => sum + candidate.count, 0n);
+    const aliasItems = item.aliases || [item];
+    const variantHosts = item.platform === "X"
+      ? [...new Set(aliasItems.map(alias => new URL(alias.url).hostname))]
+      : [new URL(item.url).hostname];
+    const total = ownerTotal * BigInt(variantHosts.length);
     const pageSize = 5;
     let cursor = 0n;
     let nextCursor = 0n;
@@ -352,8 +377,9 @@
     copiedPrev.type = copiedNext.type = "button";
 
     function variantAt(index) {
+      const hostIndex = Number(index / ownerTotal);
+      let localIndex = index % ownerTotal;
       let candidate = ownerVariants[0];
-      let localIndex = index;
       for (const option of ownerVariants) {
         if (localIndex < option.count) {
           candidate = option;
@@ -366,6 +392,7 @@
         chars[position] = ((localIndex >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
       });
       const urlParts = item.url.split("/");
+      urlParts[2] = variantHosts[hostIndex];
       urlParts[3] = chars.join("");
       return urlParts.join("/");
     }
@@ -374,7 +401,7 @@
       try {
         const candidate = new URL(url);
         const base = new URL(item.url);
-        return candidate.hostname === base.hostname &&
+        return variantHosts.includes(candidate.hostname) &&
           candidate.pathname.split("/").length === base.pathname.split("/").length &&
           candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
           ownerCandidates.includes(candidate.pathname.split("/")[1]?.toLowerCase());
@@ -521,7 +548,7 @@
     const platforms = [...new Set(catalog.map(item => item.platform))].sort();
     if (!platforms.length) catalogEl.append(el("p", "empty", "Catálogo vazio. Adicione uma URL ou importe um arquivo JSON."));
     for (const platform of platforms) {
-      const platformItems = catalog.filter(item => item.platform === platform);
+      const platformItems = groupLogicalPages(catalog.filter(item => item.platform === platform));
       const folder = el("details", "folder");
       const summary = el("summary");
       summary.append(el("span", "", platform), el("span", "count", platformItems.length + " página(s)"));
