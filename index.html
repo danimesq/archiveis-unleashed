@@ -75,6 +75,41 @@
       .memory-card-delete { animation-duration: 1ms; }
     }
 
+    /* Archive.today-inspired visual language: warm paper, red capture panel, dark search/catalog. */
+    :root { color-scheme: light; font: 15px/1.55 Arial, Helvetica, sans-serif; }
+    body { background: #f4f1e8; color: #242424; }
+    main { width: min(960px, 100% - 36px); margin: 34px auto 56px; }
+    h1 { color: #252525; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; letter-spacing: -.045em; }
+    h2 { font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; }
+    .sub, .hint, .meta { color: #69645d; }
+    .panel { padding: 20px 22px; border: 1px solid #d8d0c1; border-radius: 2px; background: #fffdf8; margin: 18px 0; box-shadow: 0 1px 2px #34271312; }
+    .panel:first-of-type { background: #b7352d; border-color: #a32e27; color: #fff; }
+    .panel:first-of-type .hint, .panel:first-of-type .meta { color: #f8dfd9; }
+    input { border: 1px solid #b9b2a6; border-radius: 2px; color: #242424; background: #fff; }
+    button, .file-label { border: 1px solid #aaa193; border-radius: 2px; padding: 9px 13px; color: #29251f; background: #eee9df; }
+    button:hover, .file-label:hover { background: #e0d8ca; }
+    button:focus-visible, input:focus-visible, summary:focus-visible { outline-color: #a8322a; }
+    .panel:first-of-type button { background: #292929; border-color: #292929; color: #fff; }
+    .panel:first-of-type button:hover { background: #111; }
+    .folder { border: 1px solid #d8d0c1; border-radius: 2px; background: #fffdf8; }
+    .folder > summary { color: #28231d; }
+    .folder > summary::before { color: #a8322a; }
+    .user { border-top-color: #e5ded2; }
+    .page { border-radius: 2px; background: #f1ede5; }
+    .page-url, .meta { color: #716b62; }
+    .page-actions button, .variant-entry button, .variant-nav button { border-radius: 2px; }
+    .variants { border-top-color: #ded6c9; }
+    .variants > summary { color: #8e2c25; }
+    .variant-entry { border-radius: 2px; background: #f1ede5; }
+    .variant-url { color: #484238; }
+    .copied-panel { border-top-color: #ded6c9; }
+    .pill-tab { border-radius: 2px; background: #e9e3d8; border-color: #c9c0b2; color: #625b51; }
+    .pill-tab.active { background: #34302b; border-color: #34302b; color: #fff; }
+    .danger { background: transparent; border-color: #b98c85; color: #9d3029; }
+    .empty { color: #8a8378; }
+    .primary { color: #36724a; }
+    #cooldown .page { background: #f1ede5; }
+
     @media (max-width: 600px) {
       form { flex-direction: column; }
       form button { width: 100%; }
@@ -86,8 +121,8 @@
 </head>
 <body>
 <main>
-  <h1>🗂️ Archive.is Unleashed</h1>
-  <p class="sub">Um catálogo local organizado por plataforma → user → página.</p>
+  <h1>archive.is <span style="font: .48em Arial,sans-serif;color:#746d62;letter-spacing:0">webpage capture · unleashed</span></h1>
+  <p class="sub">Um catálogo local de páginas, inspirado na interface clássica do Archive.today.</p>
 
   <section class="panel">
     <h2>Adicionar página</h2>
