@@ -258,10 +258,12 @@
   }
   // Render available variants and keep copied variants in two small status tabs.
   function renderVariants(item, details) {
-    // Para páginas GitHub do projeto Rdux-site, descobrir também o namespace rdux.
+    // Para páginas GitHub do projeto Rdux, explorar o username e o slug completo do repositório.
+    // Hífens e underlines fazem parte do namespace e não devem truncar o candidato.
+    const repositorySlug = item.pageName.split("/")[0];
     const ownerCandidates = item.platform === "GitHub" && item.username === "danimesq" &&
-      item.pageName !== "Perfil principal" && item.pageName.toLowerCase().startsWith("rdux")
-      ? ["danimesq", "rdux"] : [item.username];
+      item.pageName !== "Perfil principal" && /^rdux(?:[-_]|$)/i.test(repositorySlug)
+      ? ["danimesq", repositorySlug] : [item.username];
     const ownerVariants = ownerCandidates.map(owner => {
       const letters = [...owner].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
       return { owner, letters, count: 1n << BigInt(letters.length) };
