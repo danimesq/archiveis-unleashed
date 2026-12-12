@@ -14,7 +14,7 @@ Miniapp HTML para organizar páginas por **plataforma → user → página**, co
 
 O arquivo `targets.json` mantém a hierarquia explícita:
 
-- `platforms[]`: plataforma (X, Instagram, GitHub).
+- `platforms[]`: plataforma (X, Instagram, GitHub ou hostname de qualquer outro site).
 - `users[]`: usernames dentro daquela plataforma.
 - `pages[]`: URLs pertencentes ao username.
 - A URL principal do user é representada por uma página chamada `Perfil principal`.
@@ -47,8 +47,11 @@ Exemplo:
 - Também é possível importar um JSON local.
 - Histórico/cooldown persistido em `localStorage`, separado do catálogo.
 - Atualizar ou importar o catálogo não apaga o histórico local.
-- X e Instagram: username normalizado para minúsculas.
-- GitHub: username e primeiro segmento de página normalizados; caminhos mais profundos preservam a caixa.
+- X e Instagram: recebem nomes amigáveis e mantêm suas regras específicas de perfil.
+- GitHub: recebe nome amigável; username e primeiro segmento de página são normalizados, enquanto caminhos mais profundos preservam a caixa.
+- Qualquer outro domínio é aceito automaticamente e usa o hostname como nome da plataforma.
+- Em sites genéricos, o primeiro segmento do caminho é tratado como username; os segmentos seguintes são páginas.
+- Rotas genéricas `/profile/<identificador>` e `/profiles/<identificador>` usam o identificador como username. Isso permite, por exemplo, catalogar perfis do Bluesky sem cadastrar o domínio ou implementar um adaptador para ele.
 - URLs equivalentes são consolidadas para evitar duplicatas locais.
 
 ## Limitações e privacidade
@@ -59,7 +62,7 @@ O app não consulta nem submete URLs ao Archive.today. Cada página possui uma v
 
 ## Desenvolvimento
 
-Edite `targets.json` para adicionar plataformas, users e páginas suportados. O parser atual aceita X, Instagram e GitHub.
+Edite `targets.json` para adicionar entradas iniciais ao catálogo. A inclusão manual de URLs não exige cadastrar a plataforma: hosts conhecidos recebem aliases amigáveis e qualquer outro hostname é tratado genericamente.
 
 
 ## Variantes de capitalização
