@@ -47,7 +47,7 @@ Exemplo:
 - Também é possível importar um JSON local.
 - Histórico/cooldown persistido em `localStorage`, separado do catálogo.
 - Atualizar ou importar o catálogo não apaga o histórico local.
-- X e Twitter: `x.com` e `twitter.com` são tratados como aliases do mesmo perfil lógico, exibido uma única vez no catálogo. As variantes de capitalização abrangem os dois domínios em uma sequência única (por exemplo, `plastoise` gera 1.024 URLs: 512 em cada domínio). Remoção e exportação também consolidam os aliases.
+- X e Twitter: `x.com` e `twitter.com` são tratados como aliases do mesmo perfil lógico, exibido uma única vez no catálogo. As variantes abrangem os dois domínios e as versões com/sem barra final em uma sequência única (por exemplo, `plastoise` gera 2.048 URLs: 1.024 em cada domínio, contando versões com e sem `/` final). Remoção e exportação também consolidam os aliases.
 - Instagram: recebe nome amigável e mantém suas regras específicas de perfil.
 - GitHub: recebe nome amigável; username e primeiro segmento de página são normalizados, enquanto caminhos mais profundos preservam a caixa.
 - Qualquer outro domínio é aceito automaticamente e usa o hostname como nome da plataforma.
@@ -68,4 +68,4 @@ Edite `targets.json` para adicionar entradas iniciais ao catálogo. A inclusão 
 
 ## Variantes de capitalização
 
-Cada página possui uma seção expansível com as combinações de maiúsculas e minúsculas do username presente na URL. No X, `x.com` e `twitter.com` são gerados juntos como aliases de um único perfil, sem duplicar a entrada no catálogo. A lista mostra **5 variantes por página**. Ao copiar uma variante, ela é registrada no histórico local e ocultada da listagem normal; o controle **Mostrar já copiadas** permite voltar a exibi-las. As variantes copiadas aparecem identificadas e não podem ser copiadas novamente pela mesma visualização. A geração é preguiçosa, sem materializar todas as combinações de uma vez, e não realiza requisições externas.
+Cada página possui uma seção expansível com as combinações de maiúsculas e minúsculas do username presente na URL. No X, `x.com` e `twitter.com` são gerados juntos como aliases de um único perfil, sem duplicar a entrada no catálogo. Cada combinação também existe com e sem `/` ao final da URL, pois são endereços distintos para o Archive.today. A lista mostra **5 variantes por página**. Ao copiar uma variante, ela é registrada no histórico local e ocultada da listagem normal; o controle **Mostrar já copiadas** permite voltar a exibi-las. As variantes copiadas aparecem identificadas e não podem ser copiadas novamente pela mesma visualização. A geração é preguiçosa, sem materializar todas as combinações de uma vez, e não realiza requisições externas.
