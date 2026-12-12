@@ -258,8 +258,15 @@
   }
   // Render available variants and keep copied variants in two small status tabs.
   function renderVariants(item, details) {
-    const letters = [...item.username].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
-    const total = 1n << BigInt(letters.length);
+    // Para páginas GitHub do projeto Rdux-site, descobrir também o namespace rdux.
+    const ownerCandidates = item.platform === "GitHub" && item.username === "danimesq" &&
+      item.pageName !== "Perfil principal" && item.pageName.toLowerCase().startsWith("rdux")
+      ? ["danimesq", "rdux"] : [item.username];
+    const ownerVariants = ownerCandidates.map(owner => {
+      const letters = [...owner].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
+      return { owner, letters, count: 1n << BigInt(letters.length) };
+    });
+    const total = ownerVariants.reduce((sum, candidate) => sum + candidate.count, 0n);
     const pageSize = 5;
     let cursor = 0n;
     let nextCursor = 0n;
@@ -287,9 +294,18 @@
     copiedPrev.type = copiedNext.type = "button";
 
     function variantAt(index) {
-      const chars = [...item.username];
-      letters.forEach((position, bit) => {
-        chars[position] = ((index >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
+      let candidate = ownerVariants[0];
+      let localIndex = index;
+      for (const option of ownerVariants) {
+        if (localIndex < option.count) {
+          candidate = option;
+          break;
+        }
+        localIndex -= option.count;
+      }
+      const chars = [...candidate.owner];
+      candidate.letters.forEach((position, bit) => {
+        chars[position] = ((localIndex >> BigInt(bit)) & 1n) ? chars[position].toUpperCase() : chars[position].toLowerCase();
       });
       const urlParts = item.url.split("/");
       urlParts[3] = chars.join("");
@@ -303,7 +319,7 @@
         return candidate.hostname === base.hostname &&
           candidate.pathname.split("/").length === base.pathname.split("/").length &&
           candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
-          candidate.pathname.split("/")[1]?.toLowerCase() === item.username;
+          ownerCandidates.includes(candidate.pathname.split("/")[1]?.toLowerCase());
       } catch { return false; }
     }
 
@@ -321,20 +337,24 @@
       for (const urlValue of visible) {
         const row = el("div", "variant-entry");
         const url = el("div", "variant-url", urlValue);
-        const copy = el("button", "", records[urlValue] ? "📋 Copiar novamente" : "📋 Copiar");
-        copy.type = "button";
-        copy.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(urlValue);
-            records[urlValue] = { copiedAt: Date.now() };
-            saveRecords();
-            statusEl.textContent = "Variante copiada. Cooldown local de 30 dias iniciado.";
-            animateCopiedAway(row, drawAll);
-          } catch {
-            statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
-          }
-        });
-        row.append(url, copy);
+        if (item.pageName === "Perfil principal") {
+          row.append(url);
+        } else {
+          const copy = el("button", "", records[urlValue] ? "📋 Copiar novamente" : "📋 Copiar");
+          copy.type = "button";
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(urlValue);
+              records[urlValue] = { copiedAt: Date.now() };
+              saveRecords();
+              statusEl.textContent = "Variante copiada. Cooldown local de 30 dias iniciado.";
+              animateCopiedAway(row, drawAll);
+            } catch {
+              statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
+            }
+          });
+          row.append(url, copy);
+        }
         list.append(row);
       }
       const availableCount = total - BigInt(Object.keys(records).filter(url => isThisProfileVariant(url) && records[url]?.copiedAt && cooldownRemaining({ url }) > 0).length);
@@ -417,13 +437,16 @@
     info.append(title, el("div", "page-url", item.url));
     const actions = el("div", "page-actions");
     const remaining = cooldownRemaining(item);
-    if (remaining > 0) {
-      actions.append(el("span", "meta", remainingText(remaining)));
-    } else {
-      const copy = el("button", "", "📋 Copiar");
-      copy.type = "button";
-      copy.addEventListener("click", () => copyPage(item, row));
-      actions.append(copy);
+    // Perfis são pontos de descoberta; somente páginas oferecem cópia direta.
+    if (item.pageName !== "Perfil principal") {
+      if (remaining > 0) {
+        actions.append(el("span", "meta", remainingText(remaining)));
+      } else {
+        const copy = el("button", "", "📋 Copiar");
+        copy.type = "button";
+        copy.addEventListener("click", () => copyPage(item, row));
+        actions.append(copy);
+      }
     }
     const remove = el("button", "danger", "Remover");
     remove.type = "button";
