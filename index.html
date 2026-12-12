@@ -95,7 +95,7 @@
       <input id="url-input" type="url" placeholder="https://github.com/danimesq/archiveis-unleashed" autocomplete="url" required>
       <button type="submit">Adicionar ao catálogo</button>
     </form>
-    <p class="hint">A URL determina a plataforma, o username e a página. A URL raiz do username é sempre a página principal. O catálogo é salvo somente neste navegador.</p>
+    <p class="hint">Sites conhecidos recebem nomes amigáveis; qualquer outro domínio é aceito automaticamente. O catálogo usa o domínio como plataforma e infere o username pelo caminho (incluindo rotas /profile/...). O catálogo é salvo somente neste navegador.</p>
     <p id="status" class="meta status" role="status" aria-live="polite"></p>
   </section>
 
@@ -168,15 +168,19 @@
     catch { throw new Error("Digite uma URL válida, incluindo https://."); }
     if (!["https:", "http:"].includes(url.protocol)) throw new Error("Use uma URL HTTP ou HTTPS.");
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    const platform = HOSTS[host];
-    if (!platform) throw new Error("Domínio não suportado. Use X, Instagram ou GitHub.");
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (!parts.length) throw new Error("A URL precisa conter um username.");
-    if (platform !== "GitHub" && parts.length !== 1) throw new Error("X e Instagram aceitam somente a página principal do perfil.");
-    const username = decodeURIComponent(parts[0]).toLowerCase();
-    const pageParts = platform === "GitHub" ? parts.slice(1) : [];
+    // Hosts conhecidos recebem aliases amigáveis; qualquer outro host funciona como site genérico.
+    const platform = HOSTS[host] || host;
+    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    // Convenção genérica para rotas públicas de perfil: /profile/<identificador>.
+    // Não depende do domínio nem de conhecer previamente a plataforma.
+    const hasProfilePrefix = !HOSTS[host] && ["profile", "profiles"].includes((parts[0] || "").toLowerCase());
+    const username = (hasProfilePrefix ? parts[1] : parts[0])?.toLowerCase() || host;
+    if (hasProfilePrefix && !parts[1]) throw new Error("A rota de perfil precisa conter um identificador depois de /profile/.");
+    const pageParts = parts.length
+      ? (hasProfilePrefix ? parts.slice(2) : parts.slice(1))
+      : [];
     const pagePath = pageParts.map((part, index) => index === 0 ? part.toLowerCase() : part).join("/");
-    const canonicalUrl = "https://" + host + "/" + [username, pagePath].filter(Boolean).join("/");
+    const canonicalUrl = "https://" + host + "/" + [hasProfilePrefix ? parts[0] : null, username, pagePath].filter(Boolean).join("/");
     const pageName = pagePath ? pagePath : "Perfil principal";
     return { platform, username, pageName, url: canonicalUrl };
   }
