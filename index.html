@@ -349,7 +349,8 @@
     const variantHosts = item.platform === "X"
       ? [...new Set(aliasItems.map(alias => new URL(alias.url).hostname))]
       : [new URL(item.url).hostname];
-    const total = ownerTotal * BigInt(variantHosts.length);
+    // Cada combinação de capitalização existe com e sem barra final.
+    const total = ownerTotal * BigInt(variantHosts.length) * 2n;
     const pageSize = 5;
     let cursor = 0n;
     let nextCursor = 0n;
@@ -377,8 +378,11 @@
     copiedPrev.type = copiedNext.type = "button";
 
     function variantAt(index) {
-      const hostIndex = Number(index / ownerTotal);
-      let localIndex = index % ownerTotal;
+      const variantsPerHost = ownerTotal * 2n;
+      const hostIndex = Number(index / variantsPerHost);
+      let localIndex = index % variantsPerHost;
+      const trailingSlash = localIndex >= ownerTotal;
+      if (trailingSlash) localIndex -= ownerTotal;
       let candidate = ownerVariants[0];
       for (const option of ownerVariants) {
         if (localIndex < option.count) {
@@ -394,17 +398,20 @@
       const urlParts = item.url.split("/");
       urlParts[2] = variantHosts[hostIndex];
       urlParts[3] = chars.join("");
-      return urlParts.join("/");
+      const generatedUrl = urlParts.join("/");
+      return trailingSlash ? generatedUrl.replace(/\\/+$/, "") + "/" : generatedUrl.replace(/\\/+$/, "");
     }
 
     function isThisProfileVariant(url) {
       try {
         const candidate = new URL(url);
         const base = new URL(item.url);
+        const candidatePath = candidate.pathname.replace(/\\/+$/, "");
+        const basePath = base.pathname.replace(/\\/+$/, "");
         return variantHosts.includes(candidate.hostname) &&
-          candidate.pathname.split("/").length === base.pathname.split("/").length &&
-          candidate.pathname.split("/").slice(2).join("/") === base.pathname.split("/").slice(2).join("/") &&
-          ownerCandidates.includes(candidate.pathname.split("/")[1]?.toLowerCase());
+          candidatePath.split("/").length === basePath.split("/").length &&
+          candidatePath.split("/").slice(2).join("/") === basePath.split("/").slice(2).join("/") &&
+          ownerCandidates.includes(candidatePath.split("/")[1]?.toLowerCase());
       } catch { return false; }
     }
 
