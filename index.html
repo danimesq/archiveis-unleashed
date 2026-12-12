@@ -610,18 +610,21 @@
   }
   // Export the current in-memory catalog using the same schema accepted by validateCatalog().
   function exportCatalog() {
-    const platforms = [...new Set(catalog.map(item => item.platform))].sort().map(name => ({
-      name,
-      users: [...new Set(catalog.filter(item => item.platform === name).map(item => item.username))]
-        .sort()
-        .map(username => ({
-          username,
-          pages: catalog
-            .filter(item => item.platform === name && item.username === username)
-            .sort((a, b) => a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName))
-            .map(item => ({ name: item.pageName, url: item.url }))
-        }))
-    }));
+    const platforms = [...new Set(catalog.map(item => item.platform))].sort().map(name => {
+      const logicalItems = groupLogicalPages(catalog.filter(item => item.platform === name));
+      return {
+        name,
+        users: [...new Set(logicalItems.map(item => item.username))]
+          .sort()
+          .map(username => ({
+            username,
+            pages: logicalItems
+              .filter(item => item.username === username)
+              .sort((a, b) => a.pageName === "Perfil principal" ? -1 : b.pageName === "Perfil principal" ? 1 : a.pageName.localeCompare(b.pageName))
+              .map(item => ({ name: item.pageName, url: item.url }))
+          }))
+      };
+    });
     const data = { platforms };
     const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
     const objectUrl = URL.createObjectURL(blob);
