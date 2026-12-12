@@ -429,24 +429,20 @@
       for (const urlValue of visible) {
         const row = el("div", "variant-entry");
         const url = el("div", "variant-url", urlValue);
-        if (item.pageName === "Perfil principal") {
-          row.append(url);
-        } else {
-          const copy = el("button", "", records[urlValue] ? "📋 Copiar novamente" : "📋 Copiar");
-          copy.type = "button";
-          copy.addEventListener("click", async () => {
-            try {
-              await navigator.clipboard.writeText(urlValue);
-              records[urlValue] = { copiedAt: Date.now() };
-              saveRecords();
-              statusEl.textContent = "Variante copiada. Cooldown local de 30 dias iniciado.";
-              animateCopiedAway(row, drawAll);
-            } catch {
-              statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
-            }
-          });
-          row.append(url, copy);
-        }
+        const copy = el("button", "", records[urlValue] ? "📋 Copiar novamente" : "📋 Copiar");
+        copy.type = "button";
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(urlValue);
+            records[urlValue] = { copiedAt: Date.now() };
+            saveRecords();
+            statusEl.textContent = "Variante copiada. Cooldown local de 30 dias iniciado.";
+            animateCopiedAway(row, drawAll);
+          } catch {
+            statusEl.textContent = "Não foi possível copiar. Verifique a permissão da área de transferência.";
+          }
+        });
+        row.append(url, copy);
         list.append(row);
       }
       const availableCount = total - BigInt(Object.keys(records).filter(url => isThisProfileVariant(url) && records[url]?.copiedAt && cooldownRemaining({ url }) > 0).length);
